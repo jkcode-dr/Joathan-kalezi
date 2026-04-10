@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genius Math • Résoudre</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        .title-font { font-family: 'Space Grotesk', sans-serif; }
+        .katex { font-size: 1.15em; }
+    </style>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <div class="bg-zinc-900 border-b border-zinc-800 px-6 py-5 flex items-center gap-3 sticky top-0 z-50">
+        <div class="w-11 h-11 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-3xl flex items-center justify-center text-3xl shadow-lg">🧠</div>
+        <div>
+            <h1 class="title-font text-3xl font-bold tracking-tighter">Genius Math</h1>
+            <p class="text-cyan-400 text-sm -mt-1">Résoudre des problèmes</p>
+        </div>
+    </div>
+
+    <div class="flex-1 p-6 overflow-auto pb-24">
+
+        <h2 class="text-4xl font-semibold title-font mb-2">Résoudre un problème</h2>
+        <p class="text-zinc-400 mb-8">Prends une photo ou upload ton problème de maths.<br>Obtiens la résolution étape par étape + explication.</p>
+
+        <!-- Image Preview -->
+        <div id="image-preview" class="hidden mb-8 bg-zinc-900 rounded-3xl p-4 border border-zinc-700">
+            <img id="preview-img" class="max-h-80 mx-auto rounded-2xl w-full object-contain" alt="Problème mathématique">
+            <button onclick="clearImage()" class="mt-4 text-red-400 text-sm font-medium flex items-center gap-1">
+                ✕ Effacer l'image
+            </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-4 mb-10">
+            <label class="cursor-pointer bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded-3xl py-12 flex flex-col items-center justify-center active:scale-95 transition-all">
+                <span class="text-5xl mb-3">📤</span>
+                <span class="font-medium">Uploader une photo</span>
+                <input type="file" id="file-upload" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
+            </label>
+
+            <button onclick="takePhoto()" 
+                    class="bg-gradient-to-br from-cyan-400 to-blue-500 text-black font-semibold rounded-3xl py-12 flex flex-col items-center justify-center active:scale-95 transition-all">
+                <span class="text-5xl mb-3">📸</span>
+                <span>Prendre une photo</span>
+            </button>
+        </div>
+
+        <!-- Solve Button -->
+        <button onclick="solveProblem()" id="solve-btn"
+                class="w-full py-6 bg-white text-black text-xl font-semibold rounded-3xl shadow-2xl shadow-cyan-500/30 active:scale-95 transition-all">
+            Résoudre avec Genius AI →
+        </button>
+
+        <!-- SOLUTION RESULT -->
+        <div id="solution-result" class="hidden mt-12 bg-zinc-900 rounded-3xl p-7">
+            <div class="flex justify-between items-center mb-6">
+                <span class="text-emerald-400 font-medium flex items-center gap-2">✓ Problème résolu</span>
+                <button onclick="resetSolver()" class="text-zinc-400 hover:text-white">Nouveau problème</button>
+            </div>
+
+            <img id="solution-img" class="w-full rounded-2xl mb-8 bg-black/50 p-3" alt="Problème">
+
+            <div id="steps-container" class="space-y-9"></div>
+
+            <div class="mt-10 bg-zinc-800 rounded-2xl p-6">
+                <p class="uppercase text-xs tracking-widest text-zinc-400 mb-2">Réponse finale</p>
+                <div id="final-answer" class="text-5xl font-bold text-cyan-400 title-font"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simple bottom bar -->
+    <div class="fixed bottom-0 left-0 right-0 bg-zinc-900 border-t border-zinc-700 py-4 px-6">
+        <button onclick="resetSolver()" 
+                class="w-full py-4 bg-zinc-800 hover:bg-zinc-700 rounded-3xl font-medium">
+            🔄 Recommencer
+        </button>
+    </div>
+
+    <!-- Camera Modal -->
+    <div id="camera-modal" class="hidden fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4">
+        <div class="w-full max-w-lg">
+            <video id="camera-video" autoplay playsinline class="w-full rounded-3xl bg-black"></video>
+            <div class="flex gap-4 mt-6">
+                <button onclick="hideCamera()" class="flex-1 py-5 bg-zinc-800 rounded-3xl text-white font-medium">Annuler</button>
+                <button onclick="capturePhoto()" class="flex-1 py-5 bg-white text-black rounded-3xl font-semibold">Capturer</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentImage = null;
+        let currentStream = null;
+
+        const demoSolution = {
+            steps: [
+                { title: "Étape 1 : Identifier le type de problème", content: "C'est une équation quadratique.", katex: "x^2 - 5x + 6 = 0" },
+                { title: "Étape 2 : Factoriser", content: "Trouver deux nombres qui multiplient à 6 et additionnent à -5.", katex: "(x - 2)(x - 3) = 0" },
+                { title: "Étape 3 : Résoudre chaque facteur", content: "Mettre chaque facteur à zéro et résoudre.", katex: "x = 2 \\quad ou \\quad x = 3" }
+            ],
+            finalAnswer: "x = 2 ou x = 3"
+        };
+
+        function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                currentImage = ev.target.result;
+                showPreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showPreview() {
+            const preview = document.getElementById('image-preview');
+            document.getElementById('preview-img').src = currentImage;
+            preview.classList.remove('hidden');
+        }
+
+        function clearImage() {
+            currentImage = null;
+            document.getElementById('image-preview').classList.add('hidden');
+        }
+
+        async function takePhoto() {
+            const modal = document.getElementById('camera-modal');
+            const video = document.getElementById('camera-video');
+            modal.classList.remove('hidden');
+
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "environment" } 
+                });
+                video.srcObject = currentStream;
+            } catch (err) {
+                hideCamera();
+                alert("Caméra inaccessible.\n\nAssure-toi que le site est en HTTPS (https://...) et que tu as autorisé la caméra.");
+            }
+        }
+
+        function hideCamera() {
+            const modal = document.getElementById('camera-modal');
+            modal.classList.add('hidden');
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            currentImage = canvas.toDataURL('image/jpeg', 0.92);
+            hideCamera();
+            showPreview();
+        }
+
+        function solveProblem() {
+            const btn = document.getElementById('solve-btn');
+            btn.innerHTML = 'Analyse avec l\'IA...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                btn.innerHTML = 'Résoudre avec Genius AI →';
+                btn.disabled = false;
+
+                const resultDiv = document.getElementById('solution-result');
+                document.getElementById('solution-img').src = currentImage || 'https://picsum.photos/id/1015/800/400';
+
+                const container = document.getElementById('steps-container');
+                container.innerHTML = '';
+
+                demoSolution.steps.forEach((step, i) => {
+                    const div = document.createElement('div');
+                    div.className = "pl-6 border-l-4 border-cyan-400";
+                    div.innerHTML = `
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-8 h-8 bg-cyan-400 text-black font-bold rounded-2xl flex items-center justify-center">${i+1}</div>
+                            <strong class="text-lg">${step.title}</strong>
+                        </div>
+                        <p class="text-zinc-300 mb-4">${step.content}</p>
+                        <div class="katex-here bg-black rounded-2xl p-5 text-cyan-200">${step.katex}</div>
+                    `;
+                    container.appendChild(div);
+                });
+
+                document.getElementById('final-answer').textContent = demoSolution.finalAnswer;
+                resultDiv.classList.remove('hidden');
+                resultDiv.scrollIntoView({ behavior: 'smooth' });
+
+                // Render KaTeX
+                document.querySelectorAll('.katex-here').forEach(el => {
+                    try {
+                        katex.render(el.textContent, el, { throwOnError: false });
+                    } catch(e) {}
+                });
+            }, 1300);
+        }
+
+        function resetSolver() {
+            document.getElementById('solution-result').classList.add('hidden');
+            clearImage();
+        }
+
+        // Initialize
+        window.onload = () => {
+            console.log("%c✅ Genius Math App prêt ! Hoste sur Netlify ou un site HTTPS pour que la caméra fonctionne.", "color:#22d3ee; font-size:15px");
+        };
+    </script>
+</body>
+</html>
